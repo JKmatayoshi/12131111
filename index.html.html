@@ -1,0 +1,948 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Control Remoto Visual — Presentaciones en Vivo</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Fuente Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+      overflow: hidden;
+    }
+
+    /* Fondos del lienzo */
+    .canvas-bg-light {
+      background-color: #ffffff;
+    }
+    .canvas-bg-grid {
+      background-color: #f8fafc;
+      background-image:
+        linear-gradient(to right, rgba(148, 163, 184, 0.25) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(148, 163, 184, 0.25) 1px, transparent 1px);
+      background-size: 32px 32px;
+    }
+    .canvas-bg-dark {
+      background-color: #0f172a;
+      background-image: radial-gradient(rgba(148, 163, 184, 0.16) 1px, transparent 1px);
+      background-size: 28px 28px;
+    }
+
+    /* Indicador visual de teclas activas */
+    .keycap {
+      transition: all 0.08s ease;
+    }
+    .keycap.active {
+      background-color: #2563eb;
+      color: #ffffff;
+      border-color: #1d4ed8;
+      transform: translateY(1px) scale(0.95);
+      box-shadow: 0 0 12px rgba(37, 99, 235, 0.45);
+    }
+
+    input[type="range"] {
+      accent-color: #2563eb;
+    }
+
+    #stageCanvas:focus {
+      outline: none;
+    }
+  </style>
+</head>
+<body class="h-screen w-screen bg-slate-100 text-slate-800 flex flex-col select-none">
+
+  <!-- Barra superior -->
+  <header class="h-14 bg-white border-b border-slate-200 px-3 sm:px-4 flex items-center justify-between gap-2 shrink-0 z-20 shadow-sm">
+    <div class="flex items-center gap-2.5 min-w-0">
+      <div class="w-8 h-8 rounded-lg bg-blue-600 text-white flex items-center justify-center shrink-0 shadow-sm">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8" />
+        </svg>
+      </div>
+      <div class="truncate">
+        <h1 class="text-sm sm:text-base font-bold text-slate-900 leading-tight truncate">Control Remoto Visual</h1>
+        <p class="text-[11px] text-slate-500 hidden sm:block">Usa las <strong>flechas</strong> o <strong>W A S D</strong> para mover tu imagen en vivo</p>
+      </div>
+    </div>
+
+    <div class="flex items-center gap-2 shrink-0">
+      <!-- Selector rápido de fondo -->
+      <div class="flex items-center bg-slate-100 p-1 rounded-lg border border-slate-200 gap-1" title="Fondo del lienzo">
+        <button type="button" data-bg="light" class="bg-btn px-2 py-1 rounded-md text-xs font-medium transition-colors text-slate-600 hover:text-slate-900">Blanco</button>
+        <button type="button" data-bg="grid" class="bg-btn px-2 py-1 rounded-md text-xs font-medium transition-colors bg-white text-slate-900 shadow-sm">Cuadrícula</button>
+        <button type="button" data-bg="dark" class="bg-btn px-2 py-1 rounded-md text-xs font-medium transition-colors text-slate-600 hover:text-slate-900">Oscuro</button>
+        <label class="flex items-center px-1 py-0.5 rounded-md cursor-pointer hover:bg-slate-200/70 transition-colors" title="Color sólido personalizado">
+          <input id="customBgColor" type="color" value="#e2e8f0" class="w-5 h-5 rounded border-0 cursor-pointer bg-transparent p-0" />
+        </label>
+        <label for="bgImageInput" class="cursor-pointer px-2 py-1 rounded-md text-xs font-medium transition-colors text-slate-600 hover:text-slate-900 hover:bg-white/70 flex items-center gap-1" title="Subir imagen de fondo">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+          </svg>
+          <span class="hidden md:inline">Imagen</span>
+        </label>
+        <input id="bgImageInput" type="file" accept="image/*" class="sr-only" />
+      </div>
+
+      <!-- Mostrar/Ocultar panel de controles -->
+      <button type="button" id="togglePanelBtn" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 transition-colors flex items-center gap-1.5">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h10" />
+        </svg>
+        <span class="hidden sm:inline">Controles</span>
+      </button>
+
+      <!-- Pantalla completa -->
+      <button type="button" id="fullscreenBtn" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-blue-600 hover:bg-blue-700 text-white shadow-sm transition-colors flex items-center gap-1.5" title="Pantalla completa">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4" />
+        </svg>
+        <span class="hidden sm:inline">Pantalla completa</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Área principal: Lienzo + Panel lateral -->
+  <div class="flex-1 relative flex flex-col lg:flex-row overflow-hidden">
+
+    <!-- Contenedor del Canvas -->
+    <main id="canvasContainer" class="flex-1 relative canvas-bg-grid overflow-hidden flex items-center justify-center min-h-[240px]">
+      <canvas id="stageCanvas" tabindex="0" class="block w-full h-full"></canvas>
+
+      <!-- Superposición visual para Drag & Drop -->
+      <div id="dropOverlay" class="pointer-events-none hidden absolute inset-4 rounded-2xl border-2 border-dashed border-blue-500 bg-blue-500/10 backdrop-blur-[2px] flex items-center justify-center z-20">
+        <div class="bg-white/95 text-blue-700 px-5 py-3 rounded-xl shadow-lg text-sm font-semibold flex items-center gap-2">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+          </svg>
+          Suelta la imagen aquí para cargarla
+        </div>
+      </div>
+
+      <!-- Indicador visual de teclas presionadas (HUD) -->
+      <div class="pointer-events-none absolute bottom-4 left-4 flex flex-col items-center gap-1.5 opacity-95 z-10">
+        <div class="flex gap-1.5">
+          <div id="key-up" class="keycap w-9 h-9 rounded-lg bg-white/90 border border-slate-300 text-slate-700 shadow-sm flex flex-col items-center justify-center text-[10px] font-bold leading-none">
+            <span>▲</span>
+            <span class="text-[8px] opacity-70 mt-0.5">W</span>
+          </div>
+        </div>
+        <div class="flex gap-1.5">
+          <div id="key-left" class="keycap w-9 h-9 rounded-lg bg-white/90 border border-slate-300 text-slate-700 shadow-sm flex flex-col items-center justify-center text-[10px] font-bold leading-none">
+            <span>◀</span>
+            <span class="text-[8px] opacity-70 mt-0.5">A</span>
+          </div>
+          <div id="key-down" class="keycap w-9 h-9 rounded-lg bg-white/90 border border-slate-300 text-slate-700 shadow-sm flex flex-col items-center justify-center text-[10px] font-bold leading-none">
+            <span>▼</span>
+            <span class="text-[8px] opacity-70 mt-0.5">S</span>
+          </div>
+          <div id="key-right" class="keycap w-9 h-9 rounded-lg bg-white/90 border border-slate-300 text-slate-700 shadow-sm flex flex-col items-center justify-center text-[10px] font-bold leading-none">
+            <span>▶</span>
+            <span class="text-[8px] opacity-70 mt-0.5">D</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Notificación flotante temporal -->
+      <div id="toast" class="pointer-events-none absolute top-4 left-1/2 -translate-x-1/2 px-4 py-2 rounded-full bg-slate-900/90 text-white text-xs font-medium shadow-lg opacity-0 transition-opacity duration-200 z-30 whitespace-nowrap max-w-[90vw] truncate">
+        Listo
+      </div>
+    </main>
+
+    <!-- Panel de Controles -->
+    <aside id="controlPanel" class="w-full lg:w-80 bg-white/95 backdrop-blur border-t lg:border-t-0 lg:border-l border-slate-200 p-4 flex flex-col gap-4 overflow-y-auto shrink-0 z-10 shadow-sm max-h-[45vh] lg:max-h-full">
+
+      <!-- 1. Subir imagen del personaje/objeto -->
+      <section class="flex flex-col gap-2">
+        <label class="text-xs font-bold uppercase tracking-wider text-slate-500">1. Imagen del objeto</label>
+        <input id="imageInput" type="file" accept="image/*" class="sr-only" />
+        <div class="flex gap-2">
+          <label for="imageInput" class="cursor-pointer flex-1 py-2 px-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition-colors flex items-center justify-center gap-2 shadow-sm">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+            </svg>
+            Subir imagen
+          </label>
+          <button type="button" id="resetImageBtn" class="hidden py-2 px-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold border border-slate-200 transition-colors" title="Volver a la figura por defecto">
+            Por defecto
+          </button>
+        </div>
+
+        <!-- Miniatura de vista previa -->
+        <div id="spritePreviewWrap" class="hidden items-center gap-2.5 p-2 rounded-xl bg-slate-50 border border-slate-200">
+          <img id="spritePreview" alt="Vista previa" class="w-12 h-12 object-contain rounded-lg bg-white border border-slate-200 shrink-0" />
+          <div class="min-w-0 flex-1">
+            <p id="spritePreviewName" class="text-[11px] font-semibold text-slate-800 truncate">imagen.png</p>
+            <p id="spritePreviewDims" class="text-[10px] text-slate-500">0 × 0 px</p>
+          </div>
+        </div>
+
+        <p id="imageStatus" class="text-[11px] text-slate-500 leading-snug">Usando: Personaje minimalista por defecto</p>
+        <p class="text-[10px] text-slate-400">También puedes arrastrar y soltar una imagen sobre el lienzo.</p>
+      </section>
+
+      <hr class="border-slate-100" />
+
+      <!-- 2. Modo de movimiento -->
+      <section class="flex flex-col gap-2">
+        <label class="text-xs font-bold uppercase tracking-wider text-slate-500">2. Modo de movimiento</label>
+        <div class="flex flex-col gap-1.5 bg-slate-100 p-1 rounded-xl border border-slate-200">
+          <button type="button" id="modeCharacterBtn" class="py-2 px-3 rounded-lg text-xs font-semibold bg-white text-blue-700 shadow-sm text-left transition-all flex items-center justify-between">
+            <span>Persona / Lateral (Espejo)</span>
+            <span class="text-[10px] font-medium px-1.5 py-0.5 rounded bg-blue-50 text-blue-700">Por defecto</span>
+          </button>
+          <button type="button" id="modeCarBtn" class="py-1.5 px-3 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 text-left transition-all">
+            Modo Carro (360°)
+          </button>
+          <button type="button" id="modeFreeBtn" class="py-1.5 px-3 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 text-left transition-all">
+            Modo Libre 2D (Sin giro)
+          </button>
+        </div>
+        <p id="modeHint" class="text-[11px] text-slate-500 leading-snug">
+          A/D voltean horizontalmente (espejo) sin quedar de cabeza; W/S mueven verticalmente sin rotar.
+        </p>
+      </section>
+
+      <!-- Orientación original de la imagen (solo para Modo Persona / Espejo) -->
+      <section id="facingSection" class="flex flex-col gap-2 bg-blue-50/70 border border-blue-100 p-3 rounded-xl">
+        <label class="text-xs font-bold text-slate-700">Orientación original de la imagen:</label>
+        <div class="grid grid-cols-2 gap-1.5">
+          <button type="button" id="facingLeftBtn" class="py-1.5 px-2 rounded-lg text-xs font-semibold border border-blue-600 bg-blue-600 text-white transition-colors">
+            ← Mira a la izquierda
+          </button>
+          <button type="button" id="facingRightBtn" class="py-1.5 px-2 rounded-lg text-xs font-semibold border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 transition-colors">
+            Mira a la derecha →
+          </button>
+        </div>
+      </section>
+
+      <hr class="border-slate-100" />
+
+      <!-- 3. Velocidad y Tamaño -->
+      <section class="flex flex-col gap-3">
+        <label class="text-xs font-bold uppercase tracking-wider text-slate-500">3. Ajustes</label>
+
+        <div class="flex flex-col gap-1">
+          <div class="flex justify-between text-xs font-medium text-slate-700">
+            <span>Velocidad</span>
+            <span id="speedValue" class="text-blue-600 font-semibold">300</span>
+          </div>
+          <input id="speedSlider" type="range" min="100" max="650" step="10" value="300" class="w-full cursor-pointer" />
+        </div>
+
+        <div class="flex flex-col gap-1">
+          <div class="flex justify-between text-xs font-medium text-slate-700">
+            <span>Tamaño</span>
+            <span id="sizeValue" class="text-blue-600 font-semibold">120 px</span>
+          </div>
+          <input id="sizeSlider" type="range" min="40" max="300" step="2" value="120" class="w-full cursor-pointer" />
+        </div>
+      </section>
+
+      <hr class="border-slate-100" />
+
+      <!-- Quitar imagen de fondo si hay una cargada -->
+      <button type="button" id="clearBgImgBtn" class="hidden w-full py-2 px-3 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 text-xs font-semibold border border-amber-200 transition-colors">
+        Quitar imagen de fondo
+      </button>
+
+      <!-- Centrar / Reiniciar posición -->
+      <button type="button" id="centerBtn" class="w-full py-2.5 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold border border-slate-200 transition-colors flex items-center justify-center gap-2">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+        </svg>
+        Centrar / Reiniciar posición
+      </button>
+
+    </aside>
+  </div>
+
+  <script>
+    // --- Referencias del DOM ---
+    const canvas = document.getElementById("stageCanvas");
+    const ctx = canvas.getContext("2d");
+    const canvasContainer = document.getElementById("canvasContainer");
+    const dropOverlay = document.getElementById("dropOverlay");
+
+    const imageInput = document.getElementById("imageInput");
+    const resetImageBtn = document.getElementById("resetImageBtn");
+    const imageStatus = document.getElementById("imageStatus");
+    const spritePreviewWrap = document.getElementById("spritePreviewWrap");
+    const spritePreview = document.getElementById("spritePreview");
+    const spritePreviewName = document.getElementById("spritePreviewName");
+    const spritePreviewDims = document.getElementById("spritePreviewDims");
+
+    const bgImageInput = document.getElementById("bgImageInput");
+    const clearBgImgBtn = document.getElementById("clearBgImgBtn");
+    const bgBtns = document.querySelectorAll(".bg-btn");
+    const customBgColor = document.getElementById("customBgColor");
+
+    const modeCharacterBtn = document.getElementById("modeCharacterBtn");
+    const modeCarBtn = document.getElementById("modeCarBtn");
+    const modeFreeBtn = document.getElementById("modeFreeBtn");
+    const modeHint = document.getElementById("modeHint");
+    const facingSection = document.getElementById("facingSection");
+    const facingLeftBtn = document.getElementById("facingLeftBtn");
+    const facingRightBtn = document.getElementById("facingRightBtn");
+
+    const speedSlider = document.getElementById("speedSlider");
+    const speedValue = document.getElementById("speedValue");
+    const sizeSlider = document.getElementById("sizeSlider");
+    const sizeValue = document.getElementById("sizeValue");
+
+    const centerBtn = document.getElementById("centerBtn");
+    const togglePanelBtn = document.getElementById("togglePanelBtn");
+    const controlPanel = document.getElementById("controlPanel");
+    const fullscreenBtn = document.getElementById("fullscreenBtn");
+    const toastEl = document.getElementById("toast");
+
+    const keyHud = {
+      up: document.getElementById("key-up"),
+      down: document.getElementById("key-down"),
+      left: document.getElementById("key-left"),
+      right: document.getElementById("key-right")
+    };
+
+    // --- Variables globales de imagen y estado ---
+    let spriteImg = null;
+    let spriteLoaded = false;
+    let bgImg = null;
+    let bgLoaded = false;
+
+    const state = {
+      mode: "character",      // "character" | "car" | "free"
+      originalFacing: "left", // "left" | "right"
+      maxSpeed: 300,          // px/s
+      size: 120,              // ancho de referencia en px
+      bg: "grid",             // "light" | "grid" | "dark" | "custom" | "image"
+      imgAspect: 0.75,        // relación ancho / alto
+      viewW: 600,
+      viewH: 400
+    };
+
+    const actor = {
+      x: 300,
+      y: 200,
+      angle: 0,               // usado en Modo Carro
+      facingDir: -1,          // -1 = izquierda, 1 = derecha
+      speed: 0,               // velocidad escalar en Modo Carro
+      accel: 540,
+      friction: 0.92,
+      turnSpeed: 3.2,
+      walkBob: 0
+    };
+
+    const keys = {
+      up: false,
+      down: false,
+      left: false,
+      right: false
+    };
+
+    let toastTimer = null;
+    function showToast(msg) {
+      toastEl.textContent = msg;
+      toastEl.classList.remove("opacity-0");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        toastEl.classList.add("opacity-0");
+      }, 2400);
+    }
+
+    // --- Dimensionamiento del canvas con devicePixelRatio ---
+    function resizeCanvas(shouldCenterIfUninitialized = false) {
+      const rect = canvasContainer.getBoundingClientRect();
+      const w = Math.max(1, Math.floor(rect.width || window.innerWidth));
+      const h = Math.max(1, Math.floor(rect.height || window.innerHeight - 60));
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+      state.viewW = w;
+      state.viewH = h;
+
+      canvas.width = Math.max(1, Math.floor(w * dpr));
+      canvas.height = Math.max(1, Math.floor(h * dpr));
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      if (shouldCenterIfUninitialized) {
+        centerActor(false);
+      } else {
+        const pad = Math.max(24, state.size * 0.45);
+        actor.x = Math.max(pad, Math.min(w - pad, actor.x));
+        actor.y = Math.max(pad, Math.min(h - pad, actor.y));
+      }
+      draw();
+    }
+
+    function centerActor(redraw = true) {
+      actor.x = state.viewW / 2;
+      actor.y = state.viewH / 2;
+      actor.angle = 0;
+      actor.speed = 0;
+      actor.facingDir = state.originalFacing === "left" ? -1 : 1;
+      if (redraw) draw();
+    }
+
+    // --- Carga robusta de imagen de personaje ---
+    function loadSpriteFile(file) {
+      if (!file) return;
+      if (!file.type || !file.type.startsWith("image/")) {
+        imageStatus.textContent = "Error: El archivo seleccionado no es una imagen.";
+        showToast("El archivo no es una imagen válida");
+        return;
+      }
+
+      const reader = new FileReader();
+      reader.onerror = () => {
+        imageStatus.textContent = "Error al leer el archivo de imagen.";
+        showToast("Error al leer el archivo");
+      };
+      reader.onload = (e) => {
+        const dataUrl = e.target.result;
+        const img = new Image();
+
+        // SIEMPRE asignar onload y onerror ANTES de img.src
+        img.onload = () => {
+          const natW = img.naturalWidth || img.width || 100;
+          const natH = img.naturalHeight || img.height || 100;
+          spriteImg = img;
+          spriteLoaded = true;
+          state.imgAspect = natW / Math.max(1, natH);
+
+          // Actualizar miniatura y estado visual
+          spritePreview.src = dataUrl;
+          spritePreviewName.textContent = file.name;
+          spritePreviewDims.textContent = `${natW} × ${natH} px`;
+          spritePreviewWrap.classList.remove("hidden");
+          spritePreviewWrap.classList.add("flex");
+          resetImageBtn.classList.remove("hidden");
+
+          const msg = `Imagen cargada: ${file.name} (${natW}×${natH} px)`;
+          imageStatus.textContent = msg;
+          showToast(msg);
+
+          // Forzar renderizado inmediato
+          draw();
+        };
+
+        img.onerror = () => {
+          spriteLoaded = false;
+          imageStatus.textContent = `Error: No se pudo decodificar "${file.name}".`;
+          showToast("No se pudo cargar la imagen");
+        };
+
+        img.src = dataUrl;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    // --- Carga robusta de imagen de fondo ---
+    function loadBackgroundFile(file) {
+      if (!file) return;
+      if (!file.type || !file.type.startsWith("image/")) {
+        showToast("El fondo debe ser una imagen válida");
+        return;
+      }
+
+      const reader = new FileReader();
+      reader.onerror = () => {
+        showToast("Error al leer la imagen de fondo");
+      };
+      reader.onload = (e) => {
+        const dataUrl = e.target.result;
+        const img = new Image();
+
+        // SIEMPRE asignar onload y onerror ANTES de img.src
+        img.onload = () => {
+          const natW = img.naturalWidth || img.width || 100;
+          const natH = img.naturalHeight || img.height || 100;
+          bgImg = img;
+          bgLoaded = true;
+          state.bg = "image";
+
+          canvasContainer.classList.remove("canvas-bg-light", "canvas-bg-grid", "canvas-bg-dark");
+          canvasContainer.style.backgroundColor = "";
+          clearBgImgBtn.classList.remove("hidden");
+
+          bgBtns.forEach((b) => {
+            b.className = "bg-btn px-2 py-1 rounded-md text-xs font-medium transition-colors text-slate-600 hover:text-slate-900";
+          });
+
+          showToast(`Fondo cargado: ${file.name} (${natW}×${natH} px)`);
+          draw();
+        };
+
+        img.onerror = () => {
+          bgLoaded = false;
+          showToast("No se pudo cargar la imagen de fondo");
+        };
+
+        img.src = dataUrl;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    // Eventos de input file (reseteando value = '' para permitir re-subir el mismo archivo)
+    imageInput.addEventListener("change", (e) => {
+      const file = e.target.files && e.target.files[0];
+      loadSpriteFile(file);
+      imageInput.value = "";
+    });
+
+    bgImageInput.addEventListener("change", (e) => {
+      const file = e.target.files && e.target.files[0];
+      loadBackgroundFile(file);
+      bgImageInput.value = "";
+    });
+
+    resetImageBtn.addEventListener("click", () => {
+      spriteImg = null;
+      spriteLoaded = false;
+      state.imgAspect = state.mode === "car" ? 1.6 : 0.75;
+      spritePreviewWrap.classList.add("hidden");
+      spritePreviewWrap.classList.remove("flex");
+      spritePreview.removeAttribute("src");
+      resetImageBtn.classList.add("hidden");
+      imageStatus.textContent = state.mode === "car"
+        ? "Usando: Carrito minimalista por defecto"
+        : "Usando: Personaje minimalista por defecto";
+      showToast("Figura por defecto restaurada");
+      draw();
+      canvas.focus();
+    });
+
+    clearBgImgBtn.addEventListener("click", () => {
+      bgImg = null;
+      bgLoaded = false;
+      setBackgroundPreset("grid");
+      clearBgImgBtn.classList.add("hidden");
+      showToast("Fondo de imagen eliminado");
+      draw();
+    });
+
+    // Arrastrar y soltar (Drag & Drop) en el lienzo
+    ["dragenter", "dragover"].forEach((evtName) => {
+      canvasContainer.addEventListener(evtName, (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        dropOverlay.classList.remove("hidden");
+      });
+    });
+
+    ["dragleave", "drop"].forEach((evtName) => {
+      canvasContainer.addEventListener(evtName, (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        if (evtName === "drop" || !canvasContainer.contains(e.relatedTarget)) {
+          dropOverlay.classList.add("hidden");
+        }
+      });
+    });
+
+    canvasContainer.addEventListener("drop", (e) => {
+      const file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+      if (file) {
+        loadSpriteFile(file);
+      }
+    });
+
+    // --- Modos de movimiento ---
+    function setMode(mode) {
+      state.mode = mode;
+      actor.speed = 0;
+
+      const inactive = "py-1.5 px-3 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 text-left transition-all";
+      modeCharacterBtn.className = `${inactive} flex items-center justify-between`;
+      modeCarBtn.className = inactive;
+      modeFreeBtn.className = inactive;
+
+      if (mode === "character") {
+        modeCharacterBtn.className = "py-2 px-3 rounded-lg text-xs font-semibold bg-white text-blue-700 shadow-sm text-left transition-all flex items-center justify-between";
+        modeHint.textContent = "A/D voltean horizontalmente (espejo) sin quedar de cabeza; W/S mueven verticalmente sin rotar.";
+        facingSection.classList.remove("hidden");
+        if (!spriteLoaded) {
+          state.imgAspect = 0.75;
+          imageStatus.textContent = "Usando: Personaje minimalista por defecto";
+        }
+        showToast("Modo Persona / Lateral (Espejo)");
+      } else if (mode === "car") {
+        modeCarBtn.className = "py-1.5 px-3 rounded-lg text-xs font-semibold bg-white text-blue-700 shadow-sm text-left transition-all";
+        modeHint.textContent = "Acelera, frena y gira con rotación completa de 360°.";
+        facingSection.classList.add("hidden");
+        if (!spriteLoaded) {
+          state.imgAspect = 1.6;
+          imageStatus.textContent = "Usando: Carrito minimalista por defecto";
+        }
+        showToast("Modo Carro (360°)");
+      } else {
+        modeFreeBtn.className = "py-1.5 px-3 rounded-lg text-xs font-semibold bg-white text-blue-700 shadow-sm text-left transition-all";
+        modeHint.textContent = "Movimiento en 4 direcciones sin voltear ni rotar la imagen.";
+        facingSection.classList.add("hidden");
+        if (!spriteLoaded) {
+          state.imgAspect = 0.75;
+          imageStatus.textContent = "Usando: Personaje minimalista por defecto";
+        }
+        showToast("Modo Libre 2D (Sin giro)");
+      }
+
+      draw();
+      canvas.focus();
+    }
+
+    modeCharacterBtn.addEventListener("click", () => setMode("character"));
+    modeCarBtn.addEventListener("click", () => setMode("car"));
+    modeFreeBtn.addEventListener("click", () => setMode("free"));
+
+    function setOriginalFacing(dir) {
+      state.originalFacing = dir;
+      actor.facingDir = dir === "left" ? -1 : 1;
+
+      if (dir === "left") {
+        facingLeftBtn.className = "py-1.5 px-2 rounded-lg text-xs font-semibold border border-blue-600 bg-blue-600 text-white transition-colors";
+        facingRightBtn.className = "py-1.5 px-2 rounded-lg text-xs font-semibold border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 transition-colors";
+      } else {
+        facingRightBtn.className = "py-1.5 px-2 rounded-lg text-xs font-semibold border border-blue-600 bg-blue-600 text-white transition-colors";
+        facingLeftBtn.className = "py-1.5 px-2 rounded-lg text-xs font-semibold border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 transition-colors";
+      }
+      draw();
+      canvas.focus();
+    }
+
+    facingLeftBtn.addEventListener("click", () => setOriginalFacing("left"));
+    facingRightBtn.addEventListener("click", () => setOriginalFacing("right"));
+
+    // --- Controles de fondo ---
+    function setBackgroundPreset(preset) {
+      state.bg = preset;
+      bgLoaded = false;
+      clearBgImgBtn.classList.add("hidden");
+      canvasContainer.style.backgroundColor = "";
+      canvasContainer.classList.remove("canvas-bg-light", "canvas-bg-grid", "canvas-bg-dark");
+      canvasContainer.classList.add(`canvas-bg-${preset}`);
+
+      bgBtns.forEach((b) => {
+        if (b.dataset.bg === preset) {
+          b.className = "bg-btn px-2 py-1 rounded-md text-xs font-medium transition-colors bg-white text-slate-900 shadow-sm";
+        } else {
+          b.className = "bg-btn px-2 py-1 rounded-md text-xs font-medium transition-colors text-slate-600 hover:text-slate-900";
+        }
+      });
+      draw();
+    }
+
+    bgBtns.forEach((btn) => {
+      btn.addEventListener("click", () => setBackgroundPreset(btn.dataset.bg));
+    });
+
+    customBgColor.addEventListener("input", (e) => {
+      state.bg = "custom";
+      bgLoaded = false;
+      clearBgImgBtn.classList.add("hidden");
+      canvasContainer.classList.remove("canvas-bg-light", "canvas-bg-grid", "canvas-bg-dark");
+      canvasContainer.style.backgroundColor = e.target.value;
+      bgBtns.forEach((b) => {
+        b.className = "bg-btn px-2 py-1 rounded-md text-xs font-medium transition-colors text-slate-600 hover:text-slate-900";
+      });
+      draw();
+    });
+
+    // --- Sliders y botones extra ---
+    speedSlider.addEventListener("input", (e) => {
+      state.maxSpeed = Number(e.target.value);
+      speedValue.textContent = `${state.maxSpeed}`;
+    });
+
+    sizeSlider.addEventListener("input", (e) => {
+      state.size = Number(e.target.value);
+      sizeValue.textContent = `${state.size} px`;
+      draw();
+    });
+
+    centerBtn.addEventListener("click", () => {
+      centerActor(true);
+      showToast("Posición centrada");
+      canvas.focus();
+    });
+
+    togglePanelBtn.addEventListener("click", () => {
+      controlPanel.classList.toggle("hidden");
+      setTimeout(() => resizeCanvas(false), 60);
+    });
+
+    fullscreenBtn.addEventListener("click", async () => {
+      try {
+        if (!document.fullscreenElement) {
+          await document.documentElement.requestFullscreen();
+        } else {
+          await document.exitFullscreen();
+        }
+      } catch (err) {
+        showToast("El navegador bloqueó pantalla completa");
+      }
+      canvas.focus();
+    });
+
+    // --- Teclado ---
+    function handleKey(e, isDown) {
+      const k = e.key.toLowerCase();
+      if (["arrowup", "arrowdown", "arrowleft", "arrowright", " "].includes(k)) {
+        e.preventDefault();
+      }
+      if (k === "arrowup" || k === "w") keys.up = isDown;
+      if (k === "arrowdown" || k === "s") keys.down = isDown;
+      if (k === "arrowleft" || k === "a") keys.left = isDown;
+      if (k === "arrowright" || k === "d") keys.right = isDown;
+
+      keyHud.up.classList.toggle("active", keys.up);
+      keyHud.down.classList.toggle("active", keys.down);
+      keyHud.left.classList.toggle("active", keys.left);
+      keyHud.right.classList.toggle("active", keys.right);
+    }
+
+    window.addEventListener("keydown", (e) => handleKey(e, true), { passive: false });
+    window.addEventListener("keyup", (e) => handleKey(e, false));
+    window.addEventListener("blur", () => {
+      keys.up = keys.down = keys.left = keys.right = false;
+      Object.values(keyHud).forEach((el) => el.classList.remove("active"));
+    });
+    canvas.addEventListener("pointerdown", () => canvas.focus());
+    window.addEventListener("resize", () => resizeCanvas(false));
+
+    // --- Figuras por defecto ---
+    function drawDefaultCharacter(w, h) {
+      ctx.fillStyle = state.bg === "dark" ? "rgba(0,0,0,0.45)" : "rgba(15,23,42,0.16)";
+      ctx.beginPath();
+      ctx.ellipse(0, h * 0.46, w * 0.36, h * 0.06, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = "#1e293b";
+      ctx.beginPath();
+      ctx.roundRect(-w * 0.2, h * 0.14, w * 0.16, h * 0.3, w * 0.06);
+      ctx.roundRect(w * 0.04, h * 0.14, w * 0.16, h * 0.3, w * 0.06);
+      ctx.fill();
+
+      ctx.fillStyle = "#0f172a";
+      ctx.beginPath();
+      ctx.roundRect(-w * 0.27, h * 0.4, w * 0.23, h * 0.07, 4);
+      ctx.roundRect(-w * 0.02, h * 0.4, w * 0.22, h * 0.07, 4);
+      ctx.fill();
+
+      ctx.fillStyle = "#2563eb";
+      ctx.beginPath();
+      ctx.roundRect(-w * 0.24, -h * 0.14, w * 0.48, h * 0.32, w * 0.12);
+      ctx.fill();
+
+      ctx.fillStyle = "#fde68a";
+      ctx.beginPath();
+      ctx.arc(0, -h * 0.28, w * 0.26, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = "#1d4ed8";
+      ctx.beginPath();
+      ctx.arc(0, -h * 0.32, w * 0.26, Math.PI, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.roundRect(-w * 0.38, -h * 0.34, w * 0.24, h * 0.05, 4);
+      ctx.fill();
+
+      ctx.fillStyle = "#0f172a";
+      ctx.beginPath();
+      ctx.arc(-w * 0.11, -h * 0.27, Math.max(2.5, w * 0.035), 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    function drawDefaultCar(w, h) {
+      const r = Math.min(w, h) * 0.22;
+      ctx.fillStyle = state.bg === "dark" ? "rgba(0,0,0,0.45)" : "rgba(15,23,42,0.16)";
+      ctx.beginPath();
+      ctx.roundRect(-w / 2 + 2, -h / 2 + 5, w, h, r);
+      ctx.fill();
+
+      ctx.fillStyle = "#1e293b";
+      const wheelW = w * 0.22;
+      const wheelH = h * 0.14;
+      ctx.beginPath();
+      ctx.roundRect(w * 0.16, -h / 2 - wheelH * 0.35, wheelW, wheelH, 3);
+      ctx.roundRect(w * 0.16, h / 2 - wheelH * 0.65, wheelW, wheelH, 3);
+      ctx.roundRect(-w * 0.36, -h / 2 - wheelH * 0.35, wheelW, wheelH, 3);
+      ctx.roundRect(-w * 0.36, h / 2 - wheelH * 0.65, wheelW, wheelH, 3);
+      ctx.fill();
+
+      ctx.fillStyle = "#2563eb";
+      ctx.beginPath();
+      ctx.roundRect(-w / 2, -h / 2, w, h, r);
+      ctx.fill();
+
+      ctx.fillStyle = "#0f172a";
+      ctx.beginPath();
+      ctx.roundRect(-w * 0.28, -h * 0.36, w * 0.56, h * 0.72, r * 0.7);
+      ctx.fill();
+
+      ctx.fillStyle = "#3b82f6";
+      ctx.beginPath();
+      ctx.roundRect(-w * 0.22, -h * 0.3, w * 0.34, h * 0.6, r * 0.5);
+      ctx.fill();
+
+      ctx.fillStyle = "#fef08a";
+      ctx.beginPath();
+      ctx.roundRect(w / 2 - w * 0.08, -h * 0.34, w * 0.07, h * 0.18, 2);
+      ctx.roundRect(w / 2 - w * 0.08, h * 0.16, w * 0.07, h * 0.18, 2);
+      ctx.fill();
+
+      ctx.fillStyle = "#ef4444";
+      ctx.beginPath();
+      ctx.roundRect(-w / 2 + 1, -h * 0.34, w * 0.05, h * 0.18, 2);
+      ctx.roundRect(-w / 2 + 1, h * 0.16, w * 0.05, h * 0.18, 2);
+      ctx.fill();
+    }
+
+    // --- Dibuja el fondo de imagen en modo cover ---
+    function drawBackgroundImage() {
+      if (!bgLoaded || !bgImg) return;
+      const w = state.viewW;
+      const h = state.viewH;
+      const imgW = bgImg.naturalWidth || bgImg.width || 1;
+      const imgH = bgImg.naturalHeight || bgImg.height || 1;
+      const imgRatio = imgW / imgH;
+      const viewRatio = w / h;
+
+      let dw = w;
+      let dh = h;
+      let dx = 0;
+      let dy = 0;
+      if (imgRatio > viewRatio) {
+        dw = h * imgRatio;
+        dx = (w - dw) / 2;
+      } else {
+        dh = w / imgRatio;
+        dy = (h - dh) / 2;
+      }
+      ctx.drawImage(bgImg, dx, dy, dw, dh);
+    }
+
+    // --- Renderizado principal ---
+    function draw(isMoving = false) {
+      const w = state.viewW;
+      const h = state.viewH;
+      ctx.clearRect(0, 0, w, h);
+
+      // Si hay imagen de fondo cargada, dibujarla primero
+      if (state.bg === "image" && bgLoaded && bgImg) {
+        drawBackgroundImage();
+      }
+
+      ctx.save();
+      const bobOffset = (state.mode === "character" && isMoving)
+        ? Math.abs(Math.sin(actor.walkBob)) * 4
+        : 0;
+
+      ctx.translate(actor.x, actor.y - bobOffset);
+
+      if (state.mode === "car") {
+        ctx.rotate(actor.angle);
+      } else if (state.mode === "character") {
+        // Espejo horizontal limpio: nunca rota 180° ni pone de cabeza la imagen
+        const origSign = state.originalFacing === "left" ? -1 : 1;
+        const flipX = actor.facingDir === origSign ? 1 : -1;
+        ctx.scale(flipX, 1);
+      }
+
+      const drawW = state.size;
+      const drawH = state.size / Math.max(0.1, state.imgAspect);
+
+      if (spriteLoaded && spriteImg) {
+        ctx.drawImage(spriteImg, -drawW / 2, -drawH / 2, drawW, drawH);
+      } else if (state.mode === "car") {
+        drawDefaultCar(drawW, drawH);
+      } else {
+        drawDefaultCharacter(drawW, drawH);
+      }
+
+      ctx.restore();
+    }
+
+    // --- Bucle de animación ---
+    let lastTime = performance.now();
+    function loop(now) {
+      const dt = Math.min((now - lastTime) / 1000, 0.05);
+      lastTime = now;
+
+      let isMoving = false;
+
+      if (state.mode === "car") {
+        if (keys.up) actor.speed += actor.accel * dt;
+        if (keys.down) actor.speed -= actor.accel * dt;
+
+        actor.speed = Math.max(-state.maxSpeed * 0.65, Math.min(state.maxSpeed, actor.speed));
+
+        if (!keys.up && !keys.down) {
+          actor.speed *= Math.pow(actor.friction, dt * 60);
+          if (Math.abs(actor.speed) < 2) actor.speed = 0;
+        }
+
+        if (actor.speed !== 0) {
+          const dir = actor.speed > 0 ? 1 : -1;
+          if (keys.left) actor.angle -= actor.turnSpeed * dt * dir;
+          if (keys.right) actor.angle += actor.turnSpeed * dt * dir;
+          isMoving = true;
+        }
+
+        actor.x += Math.cos(actor.angle) * actor.speed * dt;
+        actor.y += Math.sin(actor.angle) * actor.speed * dt;
+      } else {
+        let vx = 0;
+        let vy = 0;
+        if (keys.up) vy -= 1;
+        if (keys.down) vy += 1;
+        if (keys.left) vx -= 1;
+        if (keys.right) vx += 1;
+
+        if (vx !== 0 || vy !== 0) {
+          isMoving = true;
+          const len = Math.hypot(vx, vy);
+          vx /= len;
+          vy /= len;
+          actor.x += vx * state.maxSpeed * dt;
+          actor.y += vy * state.maxSpeed * dt;
+
+          if (state.mode === "character") {
+            if (vx < 0) actor.facingDir = -1;
+            else if (vx > 0) actor.facingDir = 1;
+            actor.walkBob += dt * 14;
+          }
+        }
+      }
+
+      // Límites visibles del lienzo
+      const pad = Math.max(24, state.size * 0.45);
+      if (actor.x < pad) {
+        actor.x = pad;
+        actor.speed *= -0.2;
+      } else if (actor.x > state.viewW - pad) {
+        actor.x = state.viewW - pad;
+        actor.speed *= -0.2;
+      }
+      if (actor.y < pad) {
+        actor.y = pad;
+        actor.speed *= -0.2;
+      } else if (actor.y > state.viewH - pad) {
+        actor.y = state.viewH - pad;
+        actor.speed *= -0.2;
+      }
+
+      draw(isMoving);
+      requestAnimationFrame(loop);
+    }
+
+    // --- Inicialización ---
+    window.addEventListener("load", () => {
+      resizeCanvas(true);
+      canvas.focus();
+      requestAnimationFrame(loop);
+    });
+  </script>
+</body>
+</html>
