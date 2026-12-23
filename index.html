@@ -943,6 +943,22 @@
       canvas.focus();
       requestAnimationFrame(loop);
     });
+    // Lee el parámetro ?fondo= de la URL (ej: ?fondo=mapa1.png)
+const params = new URLSearchParams(window.location.search);
+const fondoUrl = params.get('fondo');
+
+if (fondoUrl) {
+  const imgFondo = new Image();
+  imgFondo.src = fondoUrl;
+  imgFondo.onload = () => {
+    const canvas = document.querySelector('canvas');
+    if (canvas) {
+      canvas.style.backgroundImage = `url('${fondoUrl}')`;
+      canvas.style.backgroundSize = 'cover';
+      canvas.style.backgroundPosition = 'center';
+    }
+  };
+}
   </script>
 </body>
 </html>
