@@ -952,11 +952,12 @@ if (fondoUrl) {
   imgFondo.src = fondoUrl;
   imgFondo.onload = () => {
     const canvas = document.querySelector('canvas');
-    if (canvas) {
-      canvas.style.backgroundImage = `url('${fondoUrl}')`;
-      canvas.style.backgroundSize = 'cover';
-      canvas.style.backgroundPosition = 'center';
-    }
+if (canvas && canvas.parentElement) {
+  canvas.parentElement.style.backgroundImage = `url('${fondoUrl}')`;
+  canvas.parentElement.style.backgroundSize = 'cover';
+  canvas.parentElement.style.backgroundPosition = 'center';
+  canvas.style.background = 'transparent';
+}
   };
 }
   </script>
